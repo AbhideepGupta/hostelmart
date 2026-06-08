@@ -18,12 +18,12 @@ const Dashboard = () => {
 
       try {
         const res = await axios.get(
-          "http://localhost:5000/api/users/dashboard",
+          `${import.meta.env.VITE_API_URL}/api/users/dashboard`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
             },
-          }
+          },
         );
 
         setUser(res.data);

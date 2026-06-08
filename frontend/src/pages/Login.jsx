@@ -13,10 +13,13 @@ const Login = () => {
     setError(""); // clear old errors
 
     try {
-      const res = await axios.post("http://localhost:5000/api/users/login", {
-        email,
-        password,
-      });
+      const res = await axios.post(
+        `${import.meta.env.VITE_API_URL}/api/users/login`,
+        {
+          email,
+          password,
+        },
+      );
 
       // Save token in localStorage
       localStorage.setItem("token", res.data.token);
@@ -26,7 +29,7 @@ const Login = () => {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Login failed. Please check your credentials."
+          "Login failed. Please check your credentials.",
       );
     }
   };
