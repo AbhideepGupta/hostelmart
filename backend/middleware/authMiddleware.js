@@ -1,32 +1,42 @@
 import jwt from "jsonwebtoken";
 import User from "../model/user.model.js";
 
+const BEARER_REGEX = /^Bearer\s+(\S+)$/i;
+
 const protect = async (req, res, next) => {
-  let token;
+  const authHeader = req.headers.authorization;
+  const match = typeof authHeader === "string" ? BEARER_REGEX.exec(authHeader.trim()) : null;
 
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith("Bearer")
-  ) {
-    try {
-      // Get token from header
-      token = req.headers.authorization.split(" ")[1];
-
-      // Verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      // Get user from token (without password)
-      req.user = await User.findById(decoded.id).select("-password");
-
-      next();
-    } catch (error) {
-      console.error(error);
-      res.status(401).json({ message: "Not authorized, token failed" });
-    }
+  if (!match) {
+    return res.status(401).json({ message: "Not authorized, no token" });
   }
 
-  if (!token) {
-    res.status(401).json({ message: "Not authorized, no token" });
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    return res.status(500).json({ message: "Authentication service misconfigured" });
+  }
+
+  const token = match[1];
+
+  try {
+    const decoded = jwt.verify(token, secret, { algorithms: ["HS256"] });
+
+    if (!decoded?.id) {
+      return res.status(401).json({ message: "Not authorized, token failed" });
+    }
+
+    const user = await User.findById(decoded.id).select("-password");
+    if (!user) {
+      return res.status(401).json({ message: "Not authorized, user not found" });
+    }
+
+    req.user = user;
+    return next();
+  } catch (error) {
+    if (error.name === "TokenExpiredError") {
+      return res.status(401).json({ message: "Not authorized, token expired" });
+    }
+    return res.status(401).json({ message: "Not authorized, token failed" });
   }
 };
 

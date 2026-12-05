@@ -1,101 +1,143 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import axios from "axios";
+import { Link, useNavigate } from "react-router-dom";
+import Layout from "../components/Layout";
+import Button from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
+import { useToast } from "../components/ui/toastContext";
+import { AlertCircleIcon, BrandMark } from "../components/Icons";
+import { getErrorMessage, loginUser } from "../services/api";
+import { setToken } from "../utils/auth";
 
-const Login = () => {
+export default function Login() {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const navigate = useNavigate();
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const validate = () => {
+    const errors = {};
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      errors.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errors.email = "Please enter a valid email address.";
+    }
+    if (!password) {
+      errors.password = "Password is required.";
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(""); // clear old errors
+    setServerError("");
 
+    if (!validate()) return;
+
+    setSubmitting(true);
     try {
-      const res = await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/users/login`,
-        {
-          email,
-          password,
-        },
-      );
-
-      // Save token in localStorage
-      localStorage.setItem("token", res.data.token);
-
-      // Redirect to dashboard
+      const data = await loginUser({ email: email.trim(), password });
+      setToken(data.token);
+      showToast("Welcome back to HostelMart!", "success");
       navigate("/dashboard");
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Login failed. Please check your credentials.",
+      setServerError(
+        getErrorMessage(err, "Login failed. Please check your credentials."),
       );
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    // Main container with a dark background
-    <div className="min-h-screen flex items-center justify-center bg-slate-900 p-4">
-      {/* Gradient border wrapper */}
-      <div className="relative rounded-xl bg-gradient-to-br from-sky-500 via-purple-500 to-rose-500 p-1 w-full max-w-md">
-        {/* Login Form */}
-        <form
-          onSubmit={handleSubmit}
-          className="z-10 bg-slate-800 p-8 rounded-lg shadow-2xl space-y-6"
-        >
-          <h2 className="text-3xl font-bold text-center text-gray-100">
-            Welcome Back
-          </h2>
-
-          {/* Error message display */}
-          {error && (
-            <p className="text-red-400 text-center bg-red-500/10 p-2 rounded-lg text-sm">
-              {error}
+    <Layout showFooter={false}>
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center space-y-2">
+            <div className="inline-flex items-center justify-center">
+              <BrandMark className="w-11 h-11" />
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+              Welcome back
+            </h1>
+            <p className="text-sm text-slate-600">
+              Sign in to manage your HostelMart listings and connect with students.
             </p>
-          )}
-
-          <div className="space-y-4">
-            <input
-              type="email"
-              placeholder="Email Address"
-              className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition duration-300"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-
-            <input
-              type="password"
-              placeholder="Password"
-              className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition duration-300"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
           </div>
 
-          <button
-            type="submit"
-            className="w-full bg-gradient-to-r from-sky-500 to-purple-600 hover:from-sky-600 hover:to-purple-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-300 transform hover:scale-[1.03] active:scale-95 shadow-lg"
-          >
-            Login
-          </button>
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-soft">
+            <form onSubmit={handleSubmit} noValidate className="space-y-5">
+              {serverError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+                >
+                  <AlertCircleIcon className="w-5 h-5 shrink-0 mt-0.5 text-rose-600" />
+                  <span>{serverError}</span>
+                </div>
+              )}
 
-          {/* Link to Register */}
-          <p className="text-center text-gray-400 text-sm mt-4">
-            Don’t have an account?{" "}
+              <Input
+                label="Email address"
+                type="email"
+                name="email"
+                autoComplete="email"
+                placeholder="you@campus.edu"
+                value={email}
+                error={fieldErrors.email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (fieldErrors.email) {
+                    setFieldErrors((prev) => ({ ...prev, email: "" }));
+                  }
+                }}
+                required
+              />
+
+              <Input
+                label="Password"
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={password}
+                error={fieldErrors.password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) {
+                    setFieldErrors((prev) => ({ ...prev, password: "" }));
+                  }
+                }}
+                required
+              />
+
+              <Button
+                type="submit"
+                size="lg"
+                loading={submitting}
+                className="w-full"
+              >
+                {submitting ? "Signing in..." : "Sign in"}
+              </Button>
+            </form>
+          </div>
+
+          <p className="text-center text-sm text-slate-600">
+            Don&apos;t have an account?{" "}
             <Link
-              to="/"
-              className="text-sky-400 hover:underline hover:text-sky-300"
+              to="/register"
+              className="font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
             >
-              Register here
+              Create an account
             </Link>
           </p>
-        </form>
+        </div>
       </div>
-    </div>
+    </Layout>
   );
-};
-
-export default Login;
+}
