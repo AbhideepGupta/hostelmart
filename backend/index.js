@@ -14,7 +14,7 @@ async function startServer() {
     await connectdb();
 
     const app = createApp();
-    const server = app.listen(port, () => {
+    const server = app.listen(port, "0.0.0.0", () => {
       console.log(`server running at port ${port}`);
     });
 
