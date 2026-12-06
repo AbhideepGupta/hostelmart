@@ -14,17 +14,21 @@ const postSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
-     image: {
-      type: String, 
+    image: {
+      type: String,
+      required: false,
+    },
+    imagePublicId: {
+      type: String,
       required: false,
     },
     postedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User", 
+      ref: "User",
       required: true,
     },
   },
-  { timestamps: true } 
+  { timestamps: true },
 );
 
 const Post = mongoose.model("Post", postSchema);

@@ -1,123 +1,189 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import Layout from "../components/Layout";
+import Button from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
+import { useToast } from "../components/ui/toastContext";
+import {
+  AlertCircleIcon,
+  BrandMark,
+  CheckCircleIcon,
+} from "../components/Icons";
+import { getErrorMessage, registerUser } from "../services/api";
 
-function Register() {
+export default function Register() {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     password: "",
   });
-
-  const [message, setMessage] = useState("");
-  const navigate = useNavigate(); // navigation hook
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+    }
+  };
+
+  const validate = () => {
+    const errors = {};
+    if (!formData.name.trim()) {
+      errors.name = "Full name is required.";
+    } else if (formData.name.trim().length < 2) {
+      errors.name = "Name must be at least 2 characters.";
+    }
+
+    const trimmedEmail = formData.email.trim();
+    if (!trimmedEmail) {
+      errors.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errors.email = "Please enter a valid email address.";
+    }
+
+    if (!formData.password) {
+      errors.password = "Password is required.";
+    } else if (formData.password.length < 6) {
+      errors.password = "Use at least 6 characters for your password.";
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/users/register`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-        },
-      );
+    setServerError("");
+    setSuccessMessage("");
 
-      const data = await res.json();
-      if (res.ok) {
-        setMessage("✅ Registered successfully! Redirecting...");
-        setTimeout(() => {
-          navigate("/login"); // redirect after register
-        }, 1500);
-      } else {
-        setMessage("❌ " + data.message);
-      }
-    } catch (error) {
-      setMessage("❌ Something went wrong");
+    if (!validate()) return;
+
+    setSubmitting(true);
+    try {
+      await registerUser({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+      setSuccessMessage("Account created! Redirecting you to sign in...");
+      showToast("Registration successful! Please sign in.", "success");
+      setTimeout(() => {
+        navigate("/login");
+      }, 1200);
+    } catch (err) {
+      setServerError(
+        getErrorMessage(err, "Registration failed. Please try again."),
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-900 p-4">
-      <div className="relative rounded-xl bg-gradient-to-br from-sky-500 via-purple-500 to-rose-500 p-1 w-full max-w-md">
-        <form
-          onSubmit={handleSubmit}
-          className="z-10 bg-slate-800 p-8 rounded-lg shadow-2xl space-y-6"
-        >
-          <h2 className="text-3xl font-bold mb-2 text-center text-gray-100">
-            Create Account
-          </h2>
-          <p className="text-gray-400 text-center mb-6">
-            Join us today and get started
-          </p>
-
-          <div className="space-y-4">
-            <input
-              type="text"
-              name="name"
-              placeholder="Full Name"
-              value={formData.name}
-              onChange={handleChange}
-              className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition duration-300"
-              required
-            />
-
-            <input
-              type="email"
-              name="email"
-              placeholder="Email Address"
-              value={formData.email}
-              onChange={handleChange}
-              className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition duration-300"
-              required
-            />
-
-            <input
-              type="password"
-              name="password"
-              placeholder="Password"
-              value={formData.password}
-              onChange={handleChange}
-              className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition duration-300"
-              required
-            />
+    <Layout showFooter={false}>
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center space-y-2">
+            <div className="inline-flex items-center justify-center">
+              <BrandMark className="w-11 h-11" />
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+              Create your account
+            </h1>
+            <p className="text-sm text-slate-600">
+              Join your hostel community to buy, sell, and lend items on campus.
+            </p>
           </div>
 
-          <button
-            type="submit"
-            className="w-full bg-gradient-to-r from-sky-500 to-purple-600 hover:from-sky-600 hover:to-purple-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-300 transform hover:scale-[1.03] active:scale-95 shadow-lg"
-          >
-            Get Started
-          </button>
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-soft">
+            <form onSubmit={handleSubmit} noValidate className="space-y-5">
+              {serverError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+                >
+                  <AlertCircleIcon className="w-5 h-5 shrink-0 mt-0.5 text-rose-600" />
+                  <span>{serverError}</span>
+                </div>
+              )}
 
-          {/* ✅ Link to Login */}
-          <p className="text-center text-gray-400 text-sm mt-4">
+              {successMessage && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-700"
+                >
+                  <CheckCircleIcon className="w-5 h-5 shrink-0 mt-0.5 text-emerald-600" />
+                  <span>{successMessage}</span>
+                </div>
+              )}
+
+              <Input
+                label="Full name"
+                type="text"
+                name="name"
+                autoComplete="name"
+                placeholder="Aarav Sharma"
+                value={formData.name}
+                error={fieldErrors.name}
+                onChange={handleChange}
+                required
+              />
+
+              <Input
+                label="Email address"
+                type="email"
+                name="email"
+                autoComplete="email"
+                placeholder="you@campus.edu"
+                value={formData.email}
+                error={fieldErrors.email}
+                onChange={handleChange}
+                required
+              />
+
+              <Input
+                label="Password"
+                type="password"
+                name="password"
+                autoComplete="new-password"
+                placeholder="Create a password"
+                hint="Minimum 6 characters."
+                value={formData.password}
+                error={fieldErrors.password}
+                onChange={handleChange}
+                required
+              />
+
+              <Button
+                type="submit"
+                size="lg"
+                loading={submitting}
+                disabled={Boolean(successMessage)}
+                className="w-full"
+              >
+                {submitting ? "Creating account..." : "Create account"}
+              </Button>
+            </form>
+          </div>
+
+          <p className="text-center text-sm text-slate-600">
             Already have an account?{" "}
             <Link
               to="/login"
-              className="text-sky-400 hover:underline hover:text-sky-300"
+              className="font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
             >
-              Login here
+              Sign in here
             </Link>
           </p>
-
-          {message && (
-            <p
-              className={`mt-4 text-center text-sm font-medium ${
-                message.includes("success") ? "text-green-400" : "text-red-400"
-              }`}
-            >
-              {message}
-            </p>
-          )}
-        </form>
+        </div>
       </div>
-    </div>
+    </Layout>
   );
 }
-
-export default Register;
